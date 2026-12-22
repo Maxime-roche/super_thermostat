@@ -5,17 +5,19 @@ from typing import Any
 
 from homeassistant.components.climate import (
     ATTR_HVAC_MODE, ATTR_TARGET_TEMP_HIGH, ATTR_TARGET_TEMP_LOW, PRESET_NONE,
-    ClimateEntity, ClimateEntityFeature, HVACAction, HVACMode,
+    ClimateEntity, ClimateEntityFeature, HVACMode,
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import (
-    ALLOWED_ALL, CONF_ASSOCIATED_CLIMATE, CONF_TEMP_ENTITY, MAX_TEMP, MIN_TEMP, Z_COOLING, Z_HEATING, Z_OFF,
+    ALLOWED_ALL, CONF_ASSOCIATED_CLIMATE, CONF_FRACTION_ENTITY, CONF_OUTDOOR_ENTITY,
+    CONF_TEMP_ENTITY, CONF_VALVES, MAX_TEMP, MIN_TEMP,
 )
 from .entity import ControllerEntity
+from .helpers import read_number
 
 
 async def async_setup_entry(
@@ -53,13 +55,19 @@ class ZoneClimate(ControllerEntity, ClimateEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         watched = [self._ctrl.cfg[CONF_TEMP_ENTITY]]
+        if outdoor := self._ctrl.cfg.get(CONF_OUTDOOR_ENTITY):
+            watched.append(outdoor)
+        if fraction := self._ctrl.cfg.get(CONF_FRACTION_ENTITY):
+            watched.append(fraction)
         if associated := self._ctrl.cfg.get(CONF_ASSOCIATED_CLIMATE):
             watched.append(associated)
+
+        @callback
+        def _on_source_event(_event: Event) -> None:
+            self.async_write_ha_state()
+
         self.async_on_remove(
-            async_track_state_change_event(
-                self.hass, watched,
-                lambda _event: self.async_write_ha_state(),
-            )
+            async_track_state_change_event(self.hass, watched, _on_source_event)
         )
 
     @property
@@ -84,17 +92,6 @@ class ZoneClimate(ControllerEntity, ClimateEntity):
     @property
     def hvac_mode(self) -> HVACMode:
         return HVACMode(self._ctrl.hvac_mode)
-
-    @property
-    def hvac_action(self) -> HVACAction:
-        status = self._ctrl.status
-        if status == Z_OFF:
-            return HVACAction.OFF
-        if status == Z_HEATING:
-            return HVACAction.HEATING
-        if status == Z_COOLING:
-            return HVACAction.COOLING
-        return HVACAction.IDLE
 
     @property
     def preset_mode(self) -> str:
@@ -123,20 +120,25 @@ class ZoneClimate(ControllerEntity, ClimateEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        attrs = {
-            "status": self._ctrl.status,
-            "sensor_entity": self._ctrl.cfg.get(CONF_TEMP_ENTITY),
-            "sensor_age_minutes": self._ctrl.sensor_age_minutes,
-            "sensor_failure": self._ctrl.sensor_failure,
-            "active_sense": self._ctrl.sense,
-            "target_heat": self._ctrl.target_heat,
-            "target_cool": self._ctrl.target_cool,
-            "cooling_disabled": self._ctrl.cooling_disabled,
-            "power_heat": self._ctrl.power_heat,
-            "power_cool": self._ctrl.power_cool,
-        }
-        if associated := self._ctrl.cfg.get(CONF_ASSOCIATED_CLIMATE):
-            attrs["associated_climate"] = associated
+        attrs: dict[str, Any] = {}
+        if (smoothed := getattr(self._ctrl, "temp_smoothed", None)) is not None:
+            attrs["Température lissée"] = smoothed
+        if outdoor_entity := self._ctrl.cfg.get(CONF_OUTDOOR_ENTITY):
+            attrs["Température extérieure"] = read_number(
+                self._ctrl.hass, outdoor_entity, temperature=True
+            )
+        if self._ctrl.has_heat:
+            attrs["Puissance chaudière"] = self._ctrl.power_boiler
+            if hasattr(self._ctrl, "power_ac"):
+                attrs["Puissance clim"] = self._ctrl.power_ac
+            elif self._ctrl.cfg.get(CONF_FRACTION_ENTITY):
+                attrs["Puissance de chauffe"] = self._ctrl.power_heat
+        if self._ctrl.has_cool:
+            attrs["Puissance de froid"] = self._ctrl.power_cool
+        if self._ctrl.cfg.get(CONF_VALVES):
+            attrs["Ouverture des vannes"] = self._ctrl.valve_target
+        if self._ctrl.cfg.get(CONF_FRACTION_ENTITY):
+            attrs["Fraction chaudière"] = self._ctrl.fraction
         return attrs
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:

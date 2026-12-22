@@ -95,6 +95,7 @@ class ZoneState:
         """
         self.last_state = STOP
         self.last_power = 0.0
+        self.end_date = 0.0
 
     def reset_learning(self) -> None:
         fresh = ZoneState()
@@ -188,7 +189,7 @@ def _learn_outdoor(s: ZoneState, kind: str, ratio: float) -> None:
 
 
 def learn(
-    s: ZoneState, temp_in: float, temp_out: float | None
+    s: ZoneState, temp_in: float, temp_out: float | None, direction: int = 1
 ) -> list[str]:
     """Auto-apprentissage, à appeler AVANT de recalculer le cycle."""
     learned: list[str] = []
@@ -211,6 +212,16 @@ def learn(
             _learn_indoor(s, "cool", est)
             learned.append("coeff_in_cool")
         elif temp_out is not None and temp_out > s.last_order:
+            ratio = (s.last_order - temp_in) / (s.last_order - temp_out)
+            _learn_outdoor(s, "cool", ratio)
+            learned.append("coeff_out_cool")
+    elif s.last_state == STOP:
+        # Sans demande active, seules les déperditions extérieures sont recalculées
+        if direction > 0 and temp_out is not None and temp_out < s.last_order:
+            ratio = (s.last_order - temp_in) / (s.last_order - temp_out)
+            _learn_outdoor(s, "heat", ratio)
+            learned.append("coeff_out_heat")
+        elif direction < 0 and temp_out is not None and temp_out > s.last_order:
             ratio = (s.last_order - temp_in) / (s.last_order - temp_out)
             _learn_outdoor(s, "cool", ratio)
             learned.append("coeff_out_cool")
@@ -250,10 +261,11 @@ def run_cycle(
     if (
         s.nb_failures < 3
         and p.autolearn
+        and s.end_date > 0
         and now > s.end_date
-        and 0 < s.last_power < 100
+        and s.last_power < 100
     ):
-        result.learned = learn(s, temp_in, temp_out)
+        result.learned = learn(s, temp_in, temp_out, direction=p.direction)
 
     # --- calcul, avec lissage « delta consigne » ---
     delta = p.delta_order

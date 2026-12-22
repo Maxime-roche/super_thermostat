@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from .boiler import BoilerController
 from .ac import ACController
 from .const import CONF_TYPE, TYPE_AC, TYPE_BOILER, TYPE_FRACTION, TYPE_ZONE, TYPE_ZONE_HYBRID
-from .migration import migrate_valve_options
+from .migration import migrate_hybrid_hyst_options, migrate_valve_options
 from .fraction import FractionController
 from .zone import ZoneController
 from .zone_hybrid import ZoneHybridController
@@ -39,6 +39,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: SuperThermostatConfigEnt
         migrated = migrate_valve_options(dict(entry.data), dict(entry.options))
         if migrated is not None:
             hass.config_entries.async_update_entry(entry, options=migrated)
+    if kind == TYPE_ZONE_HYBRID:
+        migrated_hyst = migrate_hybrid_hyst_options(dict(entry.data), dict(entry.options))
+        if migrated_hyst is not None:
+            hass.config_entries.async_update_entry(entry, options=migrated_hyst)
     controller_class = {
         TYPE_ZONE: ZoneController, TYPE_ZONE_HYBRID: ZoneHybridController,
         TYPE_BOILER: BoilerController,

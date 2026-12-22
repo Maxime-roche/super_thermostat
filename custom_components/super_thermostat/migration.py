@@ -4,9 +4,10 @@ from __future__ import annotations
 from typing import Any
 
 from .const import (
-    CONF_FRACTION_ENTITY, CONF_VALVE_CUSTOM, CONF_VALVE_KEEP_OPEN, CONF_VALVE_LEVEL,
-    CONF_VALVE_MODE, CONF_VALVE_NEVER_CLOSE, CONF_VALVE_OPEN_MAX, CONF_VALVE_OPEN_MIN,
-    CONF_VALVE_PROPORTIONAL, CONF_VALVE_SOURCE, CONF_VALVES,
+    CONF_FRACTION_ENTITY, CONF_HY_A_HYST_ON, CONF_HY_B_HYST_ON, CONF_VALVE_CUSTOM,
+    CONF_VALVE_KEEP_OPEN, CONF_VALVE_LEVEL, CONF_VALVE_MODE, CONF_VALVE_NEVER_CLOSE,
+    CONF_VALVE_OPEN_MAX, CONF_VALVE_OPEN_MIN, CONF_VALVE_PROPORTIONAL, CONF_VALVE_SOURCE,
+    CONF_VALVES,
 )
 
 
@@ -37,4 +38,17 @@ def migrate_valve_options(data: dict[str, Any], options: dict[str, Any]) -> dict
         new[CONF_VALVE_PROPORTIONAL] = False
         new[CONF_VALVE_LEVEL] = cfg.get(CONF_VALVE_LEVEL) or 100
         new[CONF_VALVE_KEEP_OPEN] = False
+    return new
+
+
+def migrate_hybrid_hyst_options(data: dict[str, Any], options: dict[str, Any]) -> dict[str, Any] | None:
+    """Convertit les anciennes hystérésis d'allumage positives en valeurs négatives (ex. 0.2 -> -0.2)."""
+    cfg = {**data, **options}
+    new: dict[str, Any] | None = None
+    for key in (CONF_HY_B_HYST_ON, CONF_HY_A_HYST_ON):
+        val = cfg.get(key)
+        if val is not None and float(val) > 0:
+            if new is None:
+                new = dict(options)
+            new[key] = -abs(float(val))
     return new

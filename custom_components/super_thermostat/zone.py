@@ -39,10 +39,7 @@ from .const import (
 from .engine import (
     COOL, HEAT, MANUAL_CONFIDENCE, ZoneParams, ZoneState, resolve_sense, run_cycle,
 )
-from .const import (
-    CONF_VALVE_CLOSE, CONF_VALVE_PENDING, VALVE_SYNC_GRACE, VALVE_SYNC_MAX_MIN, VS_INACTIVE, VS_SYNCED,
-    VS_TIMEOUT, VS_WAITING,
-)
+from .const import CONF_VALVE_CLOSE
 from .helpers import parse_preset_names, read_number, slugify_name
 from .notify import FailureNotifier
 
@@ -90,14 +87,6 @@ class ZoneController:
         self.sensor_failure = False
         self.valve_target: int | None = None
         self.valve_alert = False
-        # synchronisation vanne -> chaudière
-        self.valve_waiting = False
-        self._sync_active = False
-        self._sync_released = False
-        self._sync_timeout = False
-        self._wait_since: float | None = None
-        self._sync_orders: dict[str, float] = {}  # ordres envoyés depuis le début de la demande
-        self._sync_seen: dict[str, bool] = {}     # capteur « commande en attente » vu à On
         self._temp_good: tuple[float, float] | None = None  # (dernière valeur valide, date de son dernier rapport)
         self._valve_orders: dict[str, tuple[int, float]] = {}  # dernier ordre envoyé à chaque vanne
         self._notifier = FailureNotifier(
@@ -143,14 +132,9 @@ class ZoneController:
         return 100.0 if value is None else max(0.0, min(100.0, value))
 
     @property
-    def power_boiler_request(self) -> int:
-        """Demande chaudière réelle de la zone (pilote les vannes)."""
-        return int(round(self.power_heat * self.fraction / 100))
-
-    @property
     def power_boiler(self) -> int:
-        """Puissance chaudière publiée : 0 tant que la vanne n'a pas confirmé son ouverture."""
-        return 0 if self.valve_waiting else self.power_boiler_request
+        """Puissance chaudière de la zone (pondérée par la fraction)."""
+        return int(round(self.power_heat * self.fraction / 100))
 
     @property
     def current_temperature(self) -> float | None:
@@ -278,7 +262,6 @@ class ZoneController:
                 )
             )
         watched_valves = [e for pair in self.valve_pairs for e in pair]
-        watched_valves += [pend for _v, pend in self.pending_pairs]
         if watched_valves:
             self._unsubs.append(
                 async_track_state_change_event(self.hass, watched_valves, self._on_valve_event)
@@ -312,7 +295,7 @@ class ZoneController:
     def _tick(self, _now: Any = None) -> None:
         self._check_sensor()
         self._check_valves()
-        self._drive_valves()
+        self._send_valves()
         self._update_failures()
 
     # ---- notifications de défaillance ----
@@ -332,7 +315,6 @@ class ZoneController:
     @callback
     def _on_valve_event(self, _event: Event) -> None:
         self._check_valves()
-        self._evaluate_sync()
 
     @callback
     def _started(self, _hass: HomeAssistant) -> None:
@@ -380,7 +362,7 @@ class ZoneController:
         return zones
 
     def _other_zone_demand(self) -> bool:
-        return any(zone.power_boiler_request > 0 for zone in self._other_zones())
+        return any(zone.power_boiler > 0 for zone in self._other_zones())
 
     def _valve_target(self) -> int | None:
         """Ouverture voulue (0-100) ; None = ne rien envoyer (on garde l'ouverture actuelle).
@@ -403,7 +385,7 @@ class ZoneController:
         if self.hvac_mode == "off":
             return int(round(close))  # thermostat éteint : fermeture
         source = self.cfg.get(CONF_VALVE_SOURCE)
-        demand = read_number(self.hass, source) if source else float(self.power_boiler_request)
+        demand = read_number(self.hass, source) if source else float(self.power_boiler)
         if demand is None:
             return None  # source indisponible : on ne touche à rien
         if demand > 0:
@@ -473,12 +455,12 @@ class ZoneController:
     @callback
     def _refresh_valves(self) -> None:
         """Recalcule les vannes de cette zone et des autres (leur décision dépend de la nôtre)."""
-        self._drive_valves()
+        self._send_valves()
         for zone in self._other_zones():
-            zone._drive_valves()
+            zone._send_valves()
 
     @callback
-    def _send_valves(self, force: bool = False) -> None:
+    def _send_valves(self) -> None:
         """Pilote les vannes, en hiver seulement.
 
         Rien n'est envoyé en froid ni en été, ni si l'écart avec l'ouverture actuelle est inférieur
@@ -508,15 +490,10 @@ class ZoneController:
                 pass
             if in_place:
                 self._valve_orders.pop(entity, None)  # la vanne a suivi : rien à renvoyer
-                if not force:
-                    continue
-                # début de demande : ordre envoyé quand même (la vanne n'est pas « en attente » pour autant)
-            else:
-                sent = self._valve_orders.get(entity)
-                if not force and sent and sent[0] == value and now - sent[1] < retry:
-                    continue  # ordre déjà envoyé : certaines vannes mettent ~30 min à répondre
-                self._sync_orders[entity] = now
-                self._sync_seen[entity] = False  # nouvel ordre : on attend de revoir le capteur à On
+                continue
+            sent = self._valve_orders.get(entity)
+            if sent and sent[0] == value and now - sent[1] < retry:
+                continue  # ordre déjà envoyé : certaines vannes mettent ~30 min à répondre
             self._valve_orders[entity] = (value, now)
             domain = entity.split(".", 1)[0]  # number ou input_number
             self.hass.async_create_task(
@@ -524,81 +501,6 @@ class ZoneController:
                     domain, "set_value", {"entity_id": entity, "value": value}, blocking=False
                 )
             )
-
-    # ---- synchronisation vanne -> chaudière ----
-    @property
-    def pending_pairs(self) -> list[tuple[str, str]]:
-        """(vanne, capteur « commande en attente ») appariés dans l'ordre des deux listes."""
-        valves = list(self.cfg.get(CONF_VALVES) or [])
-        pending = list(self.cfg.get(CONF_VALVE_PENDING) or [])
-        return list(zip(valves, pending))
-
-    @property
-    def valve_sync_state(self) -> str:
-        if not self._sync_active or not self.pending_pairs:
-            return VS_INACTIVE
-        if self.valve_waiting:
-            return VS_WAITING
-        return VS_TIMEOUT if self._sync_timeout else VS_SYNCED
-
-    def _boiler_requesting(self) -> bool:
-        return self.hvac_mode != "off" and not self.suspended and self.power_boiler_request > 0
-
-    @callback
-    def _drive_valves(self) -> None:
-        """Envoie les ordres aux vannes puis évalue la synchronisation avec la chaudière."""
-        requesting = self._boiler_requesting()
-        started = requesting and not self._sync_active
-        if requesting != self._sync_active:  # début ou fin de demande : nouvelle séquence
-            self._sync_active = requesting
-            self._sync_released = False
-            self._sync_timeout = False
-            self._wait_since = None
-            self._sync_orders.clear()
-            self._sync_seen.clear()
-        self._send_valves(force=started)
-        self._evaluate_sync()
-
-    def _valve_pending(self, valve: str, pending: str, now: float) -> bool | None:
-        """La vanne est-elle « en attente » ? None = capteur absent (ignoré)."""
-        state = self.hass.states.get(pending)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return None
-        if state.state == "on":
-            self._sync_seen[valve] = True
-            return True
-        sent = self._sync_orders.get(valve)
-        # ordre à peine envoyé : le capteur n'a pas encore eu le temps de passer à On
-        return sent is not None and not self._sync_seen.get(valve) and now - sent < VALVE_SYNC_GRACE
-
-    @callback
-    def _evaluate_sync(self) -> None:
-        """Au début d'une demande, la zone attend ses vannes tant que TOUTES sont en attente ; dès qu'une ne l'est plus, on chauffe (et la demande en cours n'est plus bloquée)."""
-        was = self.valve_waiting
-        now = time.time()
-        states = [self._valve_pending(v, p, now) for v, p in self.pending_pairs]
-        states = [x for x in states if x is not None]
-        all_pending = bool(states) and all(states)
-        waiting = False
-        if not self._sync_active or not all_pending:
-            self._wait_since = None
-            self._sync_timeout = False
-            if self._sync_active:
-                self._sync_released = True  # une vanne n'est plus en attente : on chauffe, sans re-bloquer ensuite
-        elif not self._sync_released and not self._sync_timeout:
-            if self._wait_since is None:
-                self._wait_since = now
-            if now - self._wait_since >= VALVE_SYNC_MAX_MIN * 60:
-                self._sync_timeout = True
-                _LOGGER.warning(
-                    "%s : vannes toujours en attente après %d min, chaudière autorisée quand même",
-                    self.entry.title, VALVE_SYNC_MAX_MIN,
-                )
-            else:
-                waiting = True
-        self.valve_waiting = waiting
-        if was != waiting:
-            self._notify()
 
     async def async_run_cycle(self) -> None:
         """Un cycle de calcul. Reprogramme aussi le suivant."""

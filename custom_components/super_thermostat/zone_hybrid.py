@@ -28,7 +28,7 @@ from .const import (
     CONF_HY_B_SMOOTH, CONF_MIN_POWER, CONF_OUTDOOR_ENTITY, DEFAULT_HYBRID_OPTIONS,
     HY_FORCE_RELEASE_GAP, Z_COOLING, Z_HEATING, Z_IDLE, Z_OFF, Z_SENSOR_FAILURE, Z_SUSPENDED,
 )
-from .engine import COOL, HEAT, learn, resolve_sense
+from .engine import COOL, HEAT, STOP, learn, resolve_sense
 from .helpers import read_number
 from .zone import ZoneController
 
@@ -51,6 +51,7 @@ class ZoneHybridController(ZoneController):
 
         self._power_boiler_hybrid: int = 0
         self.power_ac: int = 0
+        self.temp_smoothed: float | None = None
         self._last_cool_temp_in: float | None = None
         self._last_cool_order: float | None = None
         self._last_cool_power: int = 0
@@ -71,11 +72,11 @@ class ZoneHybridController(ZoneController):
 
     # ---- Override : power_boiler est géré en propre ici ----
     @property
-    def power_boiler_request(self) -> int:  # type: ignore[override]
+    def power_boiler(self) -> int:  # type: ignore[override]
         return self._power_boiler_hybrid
 
-    @power_boiler_request.setter
-    def power_boiler_request(self, value: int) -> None:
+    @power_boiler.setter
+    def power_boiler(self, value: int) -> None:
         self._power_boiler_hybrid = int(value)
 
     # ---------------------------------------------------------------- storage
@@ -124,10 +125,10 @@ class ZoneHybridController(ZoneController):
 
     @staticmethod
     def _want(on: bool, diff: float, h_on: float, h_off: float) -> bool:
-        """Hystérésis : allume si diff >= h_on, éteint si diff <= -h_off (diff = consigne - T)."""
+        """Hystérésis signée : allume si T <= consigne + h_on (h_on <= 0), éteint si T >= consigne + h_off (h_off >= 0)."""
         if on:
             return diff > -h_off
-        return diff >= max(h_on, 0.01)
+        return diff >= max(-h_on, 0.01)
 
     @staticmethod
     def _gate(on: bool, since: float, now: float, want: bool, min_on: float, min_off: float):
@@ -149,8 +150,12 @@ class ZoneHybridController(ZoneController):
         self._buf_a.clear()
 
     def _stop_all(self) -> None:
-        self.power_boiler_request = 0
+        self.power_boiler = 0
         self.power_ac = 0
+        self.temp_smoothed = None
+        self._last_cool_temp_in = None
+        self._last_cool_order = None
+        self._last_cool_power = 0
         self._reset_regulation()
 
     # ----------------------------------------------------------------- cycles
@@ -181,8 +186,8 @@ class ZoneHybridController(ZoneController):
             failsafe = int(self.cfg[CONF_FAILSAFE_POWER])
             heating = self.hvac_mode in ("heat", "heat_cool")
             self._stop_all()
-            self.power_boiler_request = failsafe if heating else 0
-            self._apply(Z_SENSOR_FAILURE, heat=self.power_boiler_request)
+            self.power_boiler = failsafe if heating else 0
+            self._apply(Z_SENSOR_FAILURE, heat=self.power_boiler)
             return
 
         self.sensor_failure = False
@@ -203,6 +208,7 @@ class ZoneHybridController(ZoneController):
             consigne = self.target_heat
             t_b = self._smooth(self._buf_b, self._f(CONF_HY_B_SMOOTH), now, temp_in)
             t_a = self._smooth(self._buf_a, self._f(CONF_HY_A_SMOOTH), now, temp_in)
+            self.temp_smoothed = round(t_b, 2) if self._f(CONF_HY_B_SMOOTH) > 0 else None
 
             # --- A. Chaudière (base lente) : réévaluée à sa propre période ---
             due = (
@@ -214,18 +220,20 @@ class ZoneHybridController(ZoneController):
                 diff_b = consigne - t_b
 
                 # Auto-apprentissage des coefficients de chauffe (intérieur + extérieur)
+                # Sans demande active, seules les déperditions extérieures sont recalculées.
                 if (
                     self.params.autolearn
                     and bool(self.cfg[CONF_HY_B_AUTOLEARN])
-                    and self._b_on
                     and self._b_last_eval != 0.0
                     and self._b_last_order == consigne
-                    and 0 < self._power_boiler_hybrid < 100
+                    and self._power_boiler_hybrid < 100
                 ):
-                    self.state.last_state = HEAT
+                    self.state.last_state = (
+                        HEAT if (self._b_on and self._power_boiler_hybrid > 0) else STOP
+                    )
                     self.state.last_order = consigne
                     self.state.last_power = self._power_boiler_hybrid
-                    learn(self.state, t_b, temp_out)
+                    learn(self.state, t_b, temp_out, direction=1)
 
                 want = self._want(self._b_on, diff_b, self._f(CONF_HY_B_HYST_ON), self._f(CONF_HY_B_HYST_OFF))
                 self._b_on, self._b_since = self._gate(
@@ -239,7 +247,7 @@ class ZoneHybridController(ZoneController):
                     power_calc = diff_in * self.state.coeff_in_heat + diff_out * self.state.coeff_out_heat
                     raw = max(0.0, min(100.0, power_calc * (fraction / 100.0)))
                     p_boiler = raw if raw >= self._f(CONF_MIN_POWER) else 0.0
-                self.power_boiler_request = int(round(p_boiler))
+                self.power_boiler = int(round(p_boiler))
                 self.state.last_temp_in = t_b
                 self.state.last_temp_out = temp_out if temp_out is not None else self.state.last_temp_out
                 self._b_last_eval = now
@@ -270,7 +278,7 @@ class ZoneHybridController(ZoneController):
                 p_ac = max(raw, floor)
 
             self.power_ac = int(round(p_ac))
-            self.power_heat = max(self.power_boiler_request, self.power_ac)
+            self.power_heat = max(self.power_boiler, self.power_ac)
             self.power_cool = 0
 
             status = Z_HEATING if self.power_heat > 0 else Z_IDLE
@@ -278,6 +286,7 @@ class ZoneHybridController(ZoneController):
 
         elif self.sense == COOL:
             self._reset_regulation()
+            self.temp_smoothed = None
             consigne = self.target_cool
             diff_in = max(0.0, temp_in - consigne)
             diff_out = max(0.0, (temp_out if temp_out is not None else temp_in) - consigne)
@@ -288,12 +297,12 @@ class ZoneHybridController(ZoneController):
                 self.params.autolearn
                 and self._last_cool_temp_in is not None
                 and self._last_cool_order == consigne
-                and 0 < self._last_cool_power < 100
+                and self._last_cool_power < 100
             ):
-                self.state.last_state = COOL
+                self.state.last_state = COOL if self._last_cool_power > 0 else STOP
                 self.state.last_order = consigne
                 self.state.last_power = self._last_cool_power
-                learn(self.state, temp_in, temp_out)
+                learn(self.state, temp_in, temp_out, direction=-1)
 
             if diff_in > 0:
                 power_calc = diff_in * self.state.coeff_in_cool + diff_out * self.state.coeff_out_cool
@@ -302,7 +311,7 @@ class ZoneHybridController(ZoneController):
             else:
                 p_cool = 0.0
 
-            self.power_boiler_request = 0
+            self.power_boiler = 0
             self.power_ac = 0
             self.power_heat = 0
             self.power_cool = int(round(p_cool))

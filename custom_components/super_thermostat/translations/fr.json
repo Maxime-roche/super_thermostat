@@ -157,7 +157,6 @@
         "data": {
           "valve_entities": "Vannes (entités d'ouverture)",
           "valve_position_entities": "Position réelle des vannes (même ordre que les vannes)",
-          "valve_pending_entities": "Commande en attente (même ordre que les vannes)",
           "valve_retry_minutes": "Délai avant de renvoyer un ordre à une vanne",
           "valve_alert_minutes": "Alerte « vanne qui ne suit pas » après",
           "valve_source": "Demande suivie (entité 0-100 %)",
@@ -171,7 +170,6 @@
         "data_description": {
           "valve_entities": "Entités number d'ouverture (ex. …_valve_setpoint). Rien n'est envoyé en froid ni en été.",
           "valve_position_entities": "Facultatif : un capteur par vanne (ex. …_valve_position), dans le même ordre que les vannes ci-dessus. Sert à comparer la position réelle à la consigne envoyée.",
-          "valve_pending_entities": "Facultatif : un capteur binaire par vanne (ex. …_command_pending), dans le même ordre que les vannes. La zone attend ses vannes (puissance chaudière à 0 %) tant que TOUTES sont en attente, au démarrage d'une demande ; dès qu'une ne l'est plus, la chaudière est autorisée. Sécurité : après 25 min d'attente continue, la chaudière est autorisée quand même.",
           "valve_retry_minutes": "Après un ordre, certaines vannes sur pile mettent jusqu'à ~30 min à répondre : le même ordre n'est pas renvoyé avant ce délai, puis il l'est si la vanne n'a pas suivi. Un ordre différent est envoyé tout de suite.",
           "valve_alert_minutes": "Si la position réelle s'écarte de plus de 10 % de la consigne pendant cette durée, l'indicateur « Vanne qui ne suit pas » s'active. 0 = pas d'alerte. Le délai repart de zéro à chaque nouvel ordre.",
           "valve_source": "Entité dont la valeur (0-100 %) pilote l'ouverture : « Puissance chaudière » ou « Puissance de chauffe » de la zone, la fraction chaudière, ou toute entité de ton choix. Vide = puissance chaudière de la zone.",
@@ -346,7 +344,7 @@
           "min_power": "En dessous, la chaudière ne demande rien.",
           "hy_b_min_on": "Une fois demandée, la chaudière n'est pas coupée avant ce délai (sauf mode Off, fenêtre ou panne sonde).",
           "hy_b_min_off": "Une fois coupée, la chaudière n'est pas redemandée avant ce délai.",
-          "hy_b_hyst_on": "Demande dès que la température lissée est sous la consigne de cette valeur.",
+          "hy_b_hyst_on": "Écart négatif par rapport à la consigne pour allumer la chaudière (ex. -0,3 = allume 0,3 °C sous la consigne).",
           "hy_b_hyst_off": "Coupe quand la température lissée dépasse la consigne de cette valeur. Les temps minimaux l'emportent sur l'hystérésis.",
           "hy_b_smooth": "Moyenne glissante de la sonde pour la chaudière (inertie forte). 0 = température instantanée.",
           "hy_b_autolearn": "À chaque fin de cycle, ajuste le gain de la chaudière d'après l'écart observé. Décoché : le gain ne change plus (réglage manuel seulement)."
@@ -372,7 +370,7 @@
           "autolearn": "Ajuste la réactivité de la clim d'après la montée en température observée. Décoché : elle ne change plus (réglage manuel seulement).",
           "hy_a_min_on": "La clim n'est pas coupée avant ce délai.",
           "hy_a_min_off": "La clim n'est pas redemandée avant ce délai (sauf forçage par la fraction chaudière).",
-          "hy_a_hyst_on": "Demande dès que la température est sous la consigne de cette valeur.",
+          "hy_a_hyst_on": "Écart négatif par rapport à la consigne pour allumer la clim (ex. -2 = allume 2 °C sous la consigne).",
           "hy_a_hyst_off": "Coupe quand la température dépasse la consigne de cette valeur.",
           "hy_a_smooth": "Moyenne glissante de la sonde pour la clim. 0 = instantané (réactif).",
           "hy_a_force_fraction": "Quand la fraction chaudière atteint ce seuil, la clim reste allumée (relâchée 5 % plus bas). Elle s'arrête quand même si la pièce dépasse la consigne de l'hystérésis d'extinction. 0 = désactivé.",
@@ -469,9 +467,6 @@
       },
       "circulator": {
         "name": "Circulateur"
-      },
-      "valve_waiting": {
-        "name": "En attente de la vanne"
       },
       "defrost": {
         "name": "Dégivrage en cours"

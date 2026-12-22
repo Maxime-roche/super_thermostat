@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import (
     CONF_DEFROST_MAX_MINUTES, CONF_DEFROST_MAX_OUTDOOR, CONF_DEFROST_MAX_POWER, CONF_DEFROST_MIN_POWER,
-    CONF_DEFROST_OUTDOOR_ENTITY, CONF_DEFROST_POWER_ENTITY, CONF_TYPE, CONF_VALVE_PENDING,
+    CONF_DEFROST_OUTDOOR_ENTITY, CONF_DEFROST_POWER_ENTITY, CONF_TYPE,
     CONF_VALVE_POSITIONS, TYPE_AC, TYPE_ZONE, TYPE_ZONE_HYBRID,
 )
 from .entity import ControllerEntity
@@ -48,20 +48,6 @@ async def async_setup_entry(
                     attrs_fn=lambda: {
                         "valves_in_alert": [v for v, i in c.valve_report.items() if i["alert"]],
                         "positions": c.valve_report,
-                    },
-                )
-            )
-        if c.cfg.get(CONF_VALVE_PENDING):
-            entities.append(
-                ControllerBinary(
-                    c, "valve_waiting", lambda: c.valve_waiting, None,
-                    attrs_fn=lambda: {
-                        "sync_state": c.valve_sync_state,
-                        "boiler_request": c.power_boiler_request,
-                        "pending": {
-                            v: (c.hass.states.get(p).state if c.hass.states.get(p) else None)
-                            for v, p in c.pending_pairs
-                        },
                     },
                 )
             )

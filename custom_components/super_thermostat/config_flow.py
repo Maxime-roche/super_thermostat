@@ -28,7 +28,7 @@ from .const import (
     TYPE_ZONE_HYBRID,
 )
 from .const import (
-    CONF_VALVE_CLOSE, CONF_VALVE_PENDING, CONF_HY_A_CYCLE, CONF_HY_A_FORCE_FRACTION, CONF_HY_A_FORCE_POWER, CONF_HY_A_HYST_OFF,
+    CONF_VALVE_CLOSE, CONF_HY_A_CYCLE, CONF_HY_A_FORCE_FRACTION, CONF_HY_A_FORCE_POWER, CONF_HY_A_HYST_OFF,
     CONF_HY_A_HYST_ON, CONF_HY_A_MIN_OFF, CONF_HY_A_MIN_ON, CONF_HY_A_MIN_POWER,
     CONF_HY_A_SMOOTH, CONF_HY_B_CYCLE, CONF_HY_B_HYST_OFF, CONF_HY_B_HYST_ON,
     CONF_HY_B_MIN_OFF, CONF_HY_B_MIN_ON, CONF_HY_B_SMOOTH, CONF_HY_B_AUTOLEARN, DEFAULT_HYBRID_OPTIONS,
@@ -99,9 +99,6 @@ ZONE_VALVES = vol.Schema(
         vol.Optional(CONF_VALVE_POSITIONS): sel.EntitySelector(
             sel.EntitySelectorConfig(domain=["sensor", "number", "input_number"], multiple=True)
         ),
-        vol.Optional(CONF_VALVE_PENDING): sel.EntitySelector(
-            sel.EntitySelectorConfig(domain=["binary_sensor", "input_boolean"], multiple=True)
-        ),
         vol.Required(CONF_VALVE_RETRY): _num(5, 240, 5, "min"),
         vol.Required(CONF_VALVE_ALERT_MINUTES): _num(0, 720, 5, "min"),
         vol.Optional(CONF_VALVE_SOURCE): _numeric_entity(),
@@ -157,7 +154,7 @@ HYBRID_BOILER_REG = vol.Schema(
         vol.Required(CONF_HY_B_AUTOLEARN): sel.BooleanSelector(),
         vol.Required(CONF_HY_B_MIN_ON): _num(0, 240, 1, "min"),
         vol.Required(CONF_HY_B_MIN_OFF): _num(0, 240, 1, "min"),
-        vol.Required(CONF_HY_B_HYST_ON): _num(0, 5, 0.1, "°C"),
+        vol.Required(CONF_HY_B_HYST_ON): _num(-5, 0, 0.1, "°C"),
         vol.Required(CONF_HY_B_HYST_OFF): _num(0, 5, 0.1, "°C"),
         vol.Required(CONF_HY_B_SMOOTH): _num(0, 240, 5, "min"),
     }
@@ -169,7 +166,7 @@ HYBRID_AC_REG = vol.Schema(
         vol.Required(CONF_AUTOLEARN): sel.BooleanSelector(),
         vol.Required(CONF_HY_A_MIN_ON): _num(0, 120, 1, "min"),
         vol.Required(CONF_HY_A_MIN_OFF): _num(0, 120, 1, "min"),
-        vol.Required(CONF_HY_A_HYST_ON): _num(0, 5, 0.1, "°C"),
+        vol.Required(CONF_HY_A_HYST_ON): _num(-5, 0, 0.1, "°C"),
         vol.Required(CONF_HY_A_HYST_OFF): _num(0, 5, 0.1, "°C"),
         vol.Required(CONF_HY_A_SMOOTH): _num(0, 120, 5, "min"),
         vol.Required(CONF_HY_A_FORCE_FRACTION): _num(0, 100, 1, "%"),
@@ -241,7 +238,7 @@ AC_TUNING = vol.Schema(
 )
 CLEARABLE = {
     CONF_OUTDOOR_ENTITY: "", CONF_FRACTION_ENTITY: "", CONF_WINDOWS: [], CONF_VALVES: [], CONF_VALVE_SOURCE: "", CONF_VALVE_POSITIONS: [], CONF_VALVE_LEVEL: "",
-    CONF_VALVE_PENDING: [], CONF_VALVE_OPEN_MIN: "",
+    CONF_VALVE_OPEN_MIN: "",
     CONF_ASSOCIATED_CLIMATE: "",
     CONF_NOTIFY_SERVICE: "", CONF_NOTIFY_MESSAGE: "",
     CONF_AC_FRACTION: "", CONF_SUMMER: "", CONF_ZONE_SEASON: "", CONF_COOL_SOURCES: [],

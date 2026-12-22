@@ -56,14 +56,27 @@ Pour régler votre thermostat comme un pro, voici les 4 notions clés démystifi
 Créez vos briques en quelques clics dans **Paramètres → Appareils et services → Ajouter une intégration → Super Thermostat**.
 
 > Dans l'ordre conseillé de mise en route :
-> 1. [⚖️ Fraction Chaudière](#-3-la-fraction-chaudière)
-> 2. [🏠 Zone Normale (Radiateurs ou Clim seule)](#-1-la-zone-normale-radiateurs-ou-clim-seule)
-> 3. [⚡ Zone Combinée (Chaudière + Clim)](#-2-la-zone-combinée-chaudière--climatisation)
+> 1. [⚖️ Fraction Chaudière](#-1-la-fraction-chaudière)
+> 2. [🏠 Zone Normale (Radiateurs ou Clim seule)](#-2-la-zone-normale-radiateurs-ou-clim-seule)
+> 3. [⚡ Zone Combinée (Chaudière + Clim)](#-3-la-zone-combinée-chaudière--climatisation)
 > 4. [🔥 Gestion Chaudière & ❄️ Gestion Clim](#-4-gestion-chaudière--gestion-clim)
 
 ---
 
-### 🏠 1. La Zone Normale (Radiateurs ou Clim seule)
+### ⚖️ 1. La Fraction Chaudière
+
+Vous avez une pompe à chaleur / clim réversible ET une chaudière (gaz, fioul, granulés) ?  
+**La Fraction Chaudière décide intelligemment qui doit chauffer !**
+
+* ☀️ **Météo douce (> 9 °C)** : Rendement de la PAC optimal ➔ Fraction à **0 %** (la clim chauffe, la chaudière se repose).
+* ⛅ **Entre deux (-3 °C à 9 °C)** : Les deux travaillent en tandem.
+* ❄️ **Grand froid (< -3 °C)** : Rendement de la PAC en chute ➔ Fraction à **100 %** (les radiateurs chaudière prennent le relais total).
+
+Elle publie en permanence la fraction calculée sur la **moyenne de la veille** (très stable) et sur la **température actuelle** (temps réel).
+
+---
+
+### 🏠 2. La Zone Normale (Radiateurs ou Clim seule)
 
 Le thermostat individuel de chaque pièce.
 
@@ -76,13 +89,12 @@ Le thermostat individuel de chaque pièce.
 
 #### 🚰 Vannes thermostatiques intelligentes (Zigbee / Z-Wave)
 Vos radiateurs ont des têtes motorisées ? Fini le gaspillage !
-* **Ouverture proportionnelle** : À 20 % de demande, la vanne s'entrouvre à 25 %. À 100 %, elle s'ouvre en grand.
-* **Synchronisation vanne ➔ chaudière** ⏳ : Pourquoi allumer la chaudière alors que les vannes mettent 5 minutes à s'ouvrir ? Si vos têtes ont un capteur *Commande en attente*, la zone attend que la vanne soit prête avant d'appeler la chaudière !
-* **Alerte vanne bloquée / pile morte** 🚨 : Un capteur binaire vous avertit si une vanne refuse de suivre sa consigne.
+* **Ouverture proportionnelle (réglable)** : Au lieu de tout ouvrir ou tout fermer, la vanne module linéairement son ouverture entre un seuil minimal (ex. 15 % dès 1 % de demande) et un seuil maximal (ex. 70 % par défaut, réglable jusqu'à 100 %). Vous pouvez aussi choisir de la laisser ouverte tant qu'aucune autre pièce ne chauffe et filtrer les petits écarts pour préserver les piles.
+* **Alerte vanne bloquée / pile morte** 🚨 : Un capteur binaire (`Vanne qui ne suit pas`) vous avertit si une vanne s'écarte de plus de 10 % de sa consigne.
 
 ---
 
-### ⚡ 2. La Zone Combinée (Chaudière + Climatisation)
+### ⚡ 3. La Zone Combinée (Chaudière + Climatisation)
 
 **Le duo gagnant pour les pièces équipées à la fois de radiateurs à eau et d'un split de clim réversible !**
 
@@ -101,19 +113,6 @@ Chaque équipement a son rôle et ses réglages dédiés :
   * La chaudière dort tranquillement.
   * La clim prend le contrôle avec ses **deux coefficients froid** (`Puissance clim (baisse en T°)` et `Protection chaleur (isolation)`) pour maintenir la fraîcheur même en pleine canicule !
 * 🔄 **Apprentissages séparés** : La chaudière apprend ses coefficients de chauffe, la clim apprend ses coefficients de froid. Elles ne se marchent plus jamais sur les pieds !
-
----
-
-### ⚖️ 3. La Fraction Chaudière
-
-Vous avez une pompe à chaleur / clim réversible ET une chaudière (gaz, fioul, granulés) ?  
-**La Fraction Chaudière décide intelligemment qui doit chauffer !**
-
-* ☀️ **Météo douce (> 9 °C)** : Rendement de la PAC optimal ➔ Fraction à **0 %** (la clim chauffe, la chaudière se repose).
-* ⛅ **Entre deux (-3 °C à 9 °C)** : Les deux travaillent en tandem.
-* ❄️ **Grand froid (< -3 °C)** : Rendement de la PAC en chute ➔ Fraction à **100 %** (les radiateurs chaudière prennent le relais total).
-
-Elle publie en permanence la fraction calculée sur la **moyenne de la veille** (très stable) et sur la **température actuelle** (temps réel).
 
 ---
 
@@ -172,10 +171,9 @@ L'intégration inclut un calculateur interactif !
 
 | Situation | Que se passe-t-il ? | Solution minute |
 | :--- | :--- | :--- |
-| **La chaudière ne s'allume pas alors qu'une pièce demande du chaud** | La pièce attend peut-être que ses têtes thermostatiques soient bien ouvertes. | Regardez le capteur `En attente de la vanne`. Dès que la vanne répond (ou après le délai de sécurité), la chaudière démarre ! |
 | **Les coefficients ne changent pas** | L'auto-apprentissage a besoin de cycles normaux pour apprendre. | Vérifiez que l'option *Auto-apprentissage* est cochée. S'il fait très doux ou que la consigne n'est jamais sollicitée, c'est normal. |
 | **La pièce chauffe trop fort d'un coup** | Le coefficient de puissance de chauffe est sans doute réglé un peu haut. | Baissez manuellement le `Puissance de chauffe (montée en T°)` ou cliquez sur **Réinitialiser l'apprentissage**. |
-| **Alerte : Sonde de température périmée** | Votre sonde Zigbee sur pile a espacé ses messages ou n'émet plus. | L'intégration passe en puissance de sécurité pour éviter de geler. Vérifiez la pile de votre sonde ! |
+| **Alerte : Sonde de température périmée** | Votre sonde Zigbee sur pile a espacé ses messages ou n'émet plus. | La zone passe à la **puissance de sécurité** configurée (0 % par défaut : pensez à définir une valeur, ex. 20 %, pour éviter le gel). Vérifiez la pile de votre sonde ! |
 | **Je veux couper le chauffage d'une pièce** | Vous partez ou vous aérez longtemps ? | Basculez la zone sur `Off` ou ouvrez la fenêtre : tout se coupe instantanément. |
 
 ---

@@ -157,7 +157,6 @@
         "data": {
           "valve_entities": "Valves (opening entities)",
           "valve_position_entities": "Actual valve position (same order as the valves)",
-          "valve_pending_entities": "Command pending (same order as the valves)",
           "valve_retry_minutes": "Delay before resending an order to a valve",
           "valve_alert_minutes": "\"Valve not following\" alert after",
           "valve_source": "Tracked demand (0-100 % entity)",
@@ -171,7 +170,6 @@
         "data_description": {
           "valve_entities": "Opening number entities (e.g. …_valve_setpoint). Nothing is sent when cooling or in summer.",
           "valve_position_entities": "Optional: one sensor per valve (e.g. …_valve_position), in the same order as the valves above. Used to compare the real position with the setpoint sent.",
-          "valve_pending_entities": "Optional: one binary sensor per valve (e.g. …_command_pending), in the same order as the valves. The zone waits for its valves (boiler power at 0 %) while ALL are pending, when a demand starts; as soon as one is not, the boiler is allowed. Safety: after 25 min of continuous waiting the boiler is allowed anyway.",
           "valve_retry_minutes": "After an order some battery valves take up to ~30 min to respond: the same order is not resent before this delay, then it is if the valve has not followed. A different order is sent right away.",
           "valve_alert_minutes": "If the real position stays more than 10 % away from the setpoint for this long, the 'Valve not following' indicator turns on. 0 = no alert. The delay restarts at each new order.",
           "valve_source": "Entity whose value (0-100 %) drives the opening: the zone's boiler or heating power, the boiler fraction, or any entity you like. Empty = the zone's boiler power.",
@@ -346,7 +344,7 @@
           "min_power": "Below this, the boiler requests nothing.",
           "hy_b_min_on": "Once requested, the boiler is not cut before this delay (except Off, window or sensor failure).",
           "hy_b_min_off": "Once cut, the boiler is not requested again before this delay.",
-          "hy_b_hyst_on": "Requests heat once the smoothed temperature is below setpoint by this value.",
+          "hy_b_hyst_on": "Negative offset from setpoint to turn the boiler on (e.g. -0.3 = turns on 0.3 °C below setpoint).",
           "hy_b_hyst_off": "Cuts when the smoothed temperature exceeds setpoint by this value. Minimum times override hysteresis.",
           "hy_b_smooth": "Moving average of the sensor for the boiler (high inertia). 0 = instantaneous.",
           "hy_b_autolearn": "At the end of each cycle, adjusts the boiler gain from the observed error. Unchecked: the gain no longer changes (manual setting only)."
@@ -372,7 +370,7 @@
           "autolearn": "Adjusts AC reactivity from the observed temperature rise. Unchecked: it no longer changes (manual setting only).",
           "hy_a_min_on": "AC is not cut before this delay.",
           "hy_a_min_off": "AC is not requested again before this delay (unless forced by the boiler fraction).",
-          "hy_a_hyst_on": "Requests heat once the temperature is below setpoint by this value.",
+          "hy_a_hyst_on": "Negative offset from setpoint to turn the AC on (e.g. -2 = turns on 2 °C below setpoint).",
           "hy_a_hyst_off": "Cuts when the temperature exceeds setpoint by this value.",
           "hy_a_smooth": "Moving average of the sensor for the AC. 0 = instantaneous (reactive).",
           "hy_a_force_fraction": "When the boiler fraction reaches this threshold, the AC stays on (released 5 % lower). It still stops if the room exceeds setpoint by the turn-off hysteresis. 0 = disabled.",
@@ -469,9 +467,6 @@
       },
       "circulator": {
         "name": "Circulator"
-      },
-      "valve_waiting": {
-        "name": "Waiting for the valve"
       },
       "defrost": {
         "name": "Defrost in progress"

@@ -128,6 +128,12 @@ Ce sont les chefs de chantier qui reçoivent les demandes des zones :
   * Reçoit la demande globale des pièces et pilote votre entité `climate` existante (Daikin, Mitsubishi, etc.).
   * Calcule le décalage de consigne optimal selon l'effort demandé et respecte les temps de repos du compresseur.
 
+### 🗺️ Exemple concret : Plan d'une maison complète
+
+Voici comment s'articulent les différents types de zones dans une maison type (une pièce de vie équipée radiateurs + clim en **Zone Combinée**, et les chambres / salle de bain en **Zones Normales**) :
+
+![Plan 2D d'une maison avec Zone Combinée et Zones Normales](docs/plan-maison.svg)
+
 ---
 
 ## 🚀 Mise en Route en 5 Étapes Faciles

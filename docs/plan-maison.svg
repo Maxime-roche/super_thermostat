@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="390" viewBox="0 0 800 390">
+  <rect width="100%" height="100%" rx="16" fill="#ffffff" stroke="#e5e9ef" stroke-width="1"/>
+  <style>
+    .title { font: bold 18px sans-serif; fill: #172033; }
+    .sub { font: 13px sans-serif; fill: #536174; }
+    .room { font: bold 14px sans-serif; fill: #172033; }
+    .badge-hy { font: bold 12px sans-serif; fill: #4f46e5; }
+    .badge-norm { font: bold 12px sans-serif; fill: #15803d; }
+    .heat { font: bold 12px sans-serif; fill: #dc2626; }
+    .cool { font: bold 12px sans-serif; fill: #2563eb; }
+    .tech-title { font: bold 13px sans-serif; }
+    .note { font: 12px sans-serif; fill: #536174; }
+  </style>
+
+  <!-- Titre -->
+  <text x="24" y="30" class="title">Exemple concret : Plan 2D d'une maison équipée</text>
+  <text x="24" y="49" class="sub">Pièce de vie en Zone Combinée (Chaudière + Clim) · Chambres et Salle de bain en Zones Normales</text>
+
+  <!-- Enveloppe maison -->
+  <rect x="24" y="68" width="506" height="300" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+
+  <!-- Pièce de vie (gauche) -->
+  <rect x="26" y="70" width="272" height="296" fill="#eef2ff" fill-opacity="0.65"/>
+  <text x="162" y="96" text-anchor="middle" class="room">Pièce de vie (Salon / Séjour)</text>
+  <rect x="70" y="106" width="184" height="22" rx="11" fill="#e0e7ff" stroke="#6366f1" stroke-width="1"/>
+  <text x="162" y="121" text-anchor="middle" class="badge-hy">⚡ Zone Combinée (Hybride)</text>
+
+  <!-- Radiateurs pièce de vie -->
+  <rect x="44" y="144" width="236" height="58" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="58" y="167" class="heat">🔥 Radiateurs + Vannes</text>
+  <text x="58" y="187" class="note">Base lente (T° lissée + Fraction)</text>
+
+  <!-- Clim pièce de vie -->
+  <rect x="44" y="216" width="236" height="58" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="58" y="239" class="cool">❄️ Split Clim réversible</text>
+  <text x="58" y="259" class="note">Appoint rapide (hiver) · Froid (été)</text>
+
+  <!-- Infos pièce de vie -->
+  <text x="162" y="306" text-anchor="middle" class="note">🌡️ 1 Sonde pièce + 🪟 Fenêtres</text>
+  <text x="162" y="326" text-anchor="middle" class="note">2 régulations séparées (Chaud) / Clim (Été)</text>
+
+  <!-- Mur vertical central + ouvertures portes -->
+  <line x1="298" y1="68" x2="298" y2="368" stroke="#1e293b" stroke-width="2.5"/>
+  <line x1="298" y1="110" x2="298" y2="132" stroke="#f8fafc" stroke-width="4"/>
+  <line x1="298" y1="210" x2="298" y2="232" stroke="#f8fafc" stroke-width="4"/>
+  <line x1="298" y1="308" x2="298" y2="330" stroke="#f8fafc" stroke-width="4"/>
+
+  <!-- Chambre 1 -->
+  <rect x="300" y="70" width="228" height="96" fill="#f0fdf4" fill-opacity="0.7"/>
+  <text x="414" y="93" text-anchor="middle" class="room">Chambre 1</text>
+  <text x="414" y="111" text-anchor="middle" class="badge-norm">🏠 Zone Normale</text>
+  <text x="414" y="132" text-anchor="middle" class="heat">🔥 Radiateur + Vanne Zigbee</text>
+  <text x="414" y="150" text-anchor="middle" class="note">1 moteur (Chauffage seul)</text>
+
+  <line x1="298" y1="168" x2="530" y2="168" stroke="#1e293b" stroke-width="2.5"/>
+
+  <!-- Chambre 2 -->
+  <rect x="300" y="170" width="228" height="96" fill="#f0fdf4" fill-opacity="0.7"/>
+  <text x="414" y="193" text-anchor="middle" class="room">Chambre 2</text>
+  <text x="414" y="211" text-anchor="middle" class="badge-norm">🏠 Zone Normale</text>
+  <text x="414" y="232" text-anchor="middle" class="heat">🔥 Radiateur + Vanne Zigbee</text>
+  <text x="414" y="250" text-anchor="middle" class="note">1 moteur (Chauffage seul)</text>
+
+  <line x1="298" y1="268" x2="530" y2="268" stroke="#1e293b" stroke-width="2.5"/>
+
+  <!-- Salle de bain -->
+  <rect x="300" y="270" width="228" height="96" fill="#f0fdf4" fill-opacity="0.7"/>
+  <text x="414" y="293" text-anchor="middle" class="room">Salle de bain (SdB)</text>
+  <text x="414" y="311" text-anchor="middle" class="badge-norm">🏠 Zone Normale</text>
+  <text x="414" y="332" text-anchor="middle" class="heat">🔥 Sèche-serviettes / Radiateur</text>
+  <text x="414" y="350" text-anchor="middle" class="note">Consigne dédiée (ex. 22 °C)</text>
+
+  <!-- Colonne Technique -->
+  <!-- Fraction -->
+  <rect x="576" y="70" width="200" height="78" rx="8" fill="#ffffff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="676" y="94" text-anchor="middle" class="tech-title" fill="#4f46e5">⚖️ Fraction Chaudière</text>
+  <text x="676" y="114" text-anchor="middle" class="note">🌡️ Météo extérieure</text>
+  <text x="676" y="133" text-anchor="middle" class="note">Arbitre Chaudière ↔ Clim</text>
+
+  <!-- Gestion Chaudière -->
+  <rect x="576" y="168" width="200" height="86" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
+  <text x="676" y="192" text-anchor="middle" class="tech-title" fill="#dc2626">🔥 Gestion Chaudière</text>
+  <text x="676" y="212" text-anchor="middle" class="note">Additionne les 4 pièces</text>
+  <text x="676" y="231" text-anchor="middle" class="note">Brûleur + Loi d'eau</text>
+
+  <!-- Gestion Clim -->
+  <rect x="576" y="274" width="200" height="86" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="676" y="298" text-anchor="middle" class="tech-title" fill="#2563eb">❄️ Gestion Clim</text>
+  <text x="676" y="318" text-anchor="middle" class="note">Pilote le split du salon</text>
+  <text x="676" y="337" text-anchor="middle" class="note">Appoint chaud / Froid été</text>
+
+  <!-- Liaisons -->
+  <line x1="530" y1="118" x2="576" y2="190" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <line x1="530" y1="218" x2="576" y2="210" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <line x1="530" y1="318" x2="576" y2="230" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <path d="M 280 245 Q 425 382 576 318" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5 3"/>
+</svg>
